@@ -100,12 +100,10 @@ When you add or change a function/type exposed to Swift:
 3. Run `scripts/build-ios.sh` — this regenerates `Sudachi.swift` and the
    xcframework. Commit the regenerated `Sudachi.swift`.
 4. Add/adjust tests under `swift/Sudachi/Tests/`.
-5. Update `README.md` (API table) and `docs/ARCHITECTURE.md` if the surface or
-   design rationale changed.
+5. Update the `README.md` API table if the surface changed.
 
 Keep additions **additive and thin** — the goal is to stay a small wrapper over
-sudachi.rs, not to fork it. See `docs/ARCHITECTURE.md` for what is intentionally
-custom and why.
+sudachi.rs, not to fork it.
 
 ## Commit / PR guidelines
 

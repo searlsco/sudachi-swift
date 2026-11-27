@@ -32,11 +32,8 @@ Package.resolved
 # Generated profiling output (cargo + tests)
 *.profraw
 
-# Internal working docs — keep private, never publish.
-# (docs/ARCHITECTURE.md IS public and should be committed.)
-docs/upstream-watch.md
-docs/RELEASE-PLAN.md
-docs/upstream-tickets-0.7.md
+# Local working notes — never publish.
+/docs/
 
 # Local, machine-specific tool config — never publish.
 .claude/settings.local.json

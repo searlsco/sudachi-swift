@@ -213,7 +213,6 @@ Repository layout:
 ├── third_party/sudachi.rs.pin        Upstream commit pin (v0.6.11); the sources
 │                                     are fetched into third_party/sudachi.rs/
 │                                     and are not tracked here
-└── docs/ARCHITECTURE.md              Design: what we add on top of sudachi.rs
 ```
 
 ## Tests
@@ -246,7 +245,5 @@ or endorsed by Works Applications.
 
 ## Project docs
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — how it fits together and
-  what is intentionally custom on top of sudachi.rs.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — build, test, and API-change workflow.
 - [`CHANGELOG.md`](CHANGELOG.md)

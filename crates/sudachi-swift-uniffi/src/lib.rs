@@ -3,8 +3,7 @@
 //!
 //! The Swift-facing surface is defined by `sudachi_swift.udl` and implemented
 //! here; `scripts/build-ios.sh` regenerates the Swift bindings and the
-//! `Sudachi.xcframework` from the two. Design notes live in
-//! `docs/ARCHITECTURE.md`.
+//! `Sudachi.xcframework` from the two.
 //!
 //! The hand-written code here is 100% safe Rust; the only `unsafe` in the
 //! crate lives in the UniFFI-generated scaffolding (`#[unsafe(no_mangle)]`
