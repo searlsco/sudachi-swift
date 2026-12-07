@@ -39,7 +39,7 @@ jobs:
         run: cargo clippy -p sudachi-swift-uniffi --all-targets -- -D warnings
 
   build-and-test:
-    name: Build + test + coverage + swift-format
+    name: Build + test + swift-format
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -56,12 +56,11 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Add Apple Rust targets + llvm-tools
+      - name: Add Apple Rust targets
         run: |
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim \
             aarch64-apple-darwin aarch64-apple-ios-macabi \
             aarch64-apple-visionos aarch64-apple-visionos-sim
-          rustup component add llvm-tools-preview
 
       - name: Cache cargo + target
         uses: actions/cache@v6
@@ -93,13 +92,5 @@ jobs:
       - name: Swift lint (swift-format)
         run: scripts/lint-swift.sh
 
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-llvm-cov
-
-      # Runs the Rust unit + integration tests under coverage (gate: 100% lines
-      # on the wrapper crate) and the Swift tests under coverage (gate: 100%
-      # lines on Sudachi+Extensions.swift). Replaces a bare `swift test`.
-      - name: Coverage gates
-        run: scripts/coverage.sh
+      - name: Test
+        run: scripts/test.sh

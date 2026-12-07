@@ -47,27 +47,20 @@ scripts/build-ios.sh                        # builds build/Sudachi.xcframework
 Tests link against the **locally built** xcframework (via
 `swift/Sudachi/Package.swift`). Dictionary-dependent tests are **skipped**
 without the **core** dictionary at `dictionaries/system_core.dic`, so fetch it
-first for a meaningful run (CI runs with it, and the coverage gates need it):
+first for a meaningful run (CI runs with it):
 
 ```bash
 scripts/fetch-dictionary.sh core   # if not already done
 scripts/build-ios.sh               # rebuild after any Rust/UDL change
-cd swift/Sudachi && swift test
+scripts/test.sh                    # cargo test, then swift test
 ```
 
 If your dictionary lives elsewhere, point the tests at it with
-`SUDACHI_DICT_DIR=/path/to/dir swift test`.
+`SUDACHI_DICT_DIR=/path/to/dir scripts/test.sh`.
 
-The Rust side has its own tests too — pure unit tests plus a dictionary-gated
-integration suite (`crates/sudachi-swift-uniffi/tests/`):
+## Linting
 
-```bash
-cargo test -p sudachi-swift-uniffi     # runs both; integration tests skip w/o dict
-```
-
-## Linting & coverage
-
-Both are enforced in CI; run them locally before opening a PR.
+Enforced in CI; run it locally before opening a PR.
 
 ```bash
 # Rust: format + lints (warnings are errors, same as CI)
@@ -77,19 +70,7 @@ cargo clippy -p sudachi-swift-uniffi --all-targets -- -D warnings
 # Swift: swift-format (config in .swift-format; generated Sudachi.swift excluded)
 scripts/lint-swift.sh          # check
 scripts/lint-swift.sh --fix    # reformat in place
-
-# Coverage gates: Rust 100% lines on the wrapper crate + Swift 100% lines on
-# the hand-written Sudachi+Extensions.swift. Needs cargo-llvm-cov and the dict.
-cargo install cargo-llvm-cov   # one-time
-rustup component add llvm-tools-preview
-scripts/coverage.sh
 ```
-
-New code is expected to keep both crates at 100% line coverage. Where a branch
-is genuinely unreachable (e.g. mapping an error from a compile-time-constant that
-never fails), extract it into a helper whose error path a test can drive, rather
-than leaving it uncovered — see how `SudachiDictionary::config_builder` /
-`validate_paths` / `apply_user_dicts` are split out of `new`.
 
 ## Changing the API
 
@@ -110,9 +91,9 @@ sudachi.rs, not to fork it.
 - Keep PRs focused; describe the *why*, not just the *what*.
 - Do not commit build artifacts (`build/`, `target/`), downloaded dictionaries
   (`dictionaries/`), or editor scratch — these are gitignored.
-- CI runs rustfmt + clippy, swift-format, and the Rust + Swift test suites under
-  coverage (with 100%-line gates) against a freshly built xcframework and the
-  core dictionary. Make sure it all passes locally first.
+- CI runs rustfmt + clippy, swift-format, and `scripts/test.sh` against a
+  freshly built xcframework and the core dictionary. Make sure it all passes
+  locally first.
 - By contributing you agree that your contributions are licensed under the
   project's Apache-2.0 license.
 

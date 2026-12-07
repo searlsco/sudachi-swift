@@ -209,7 +209,7 @@ Repository layout:
 ├── swift/Sudachi/                    SPM package (dev manifest + tests)
 │   ├── Sources/Sudachi/              Generated bindings + hand-written helpers
 │   └── Tests/SudachiTests/
-├── scripts/                          build-ios / fetch-sudachi-rs / fetch-dictionary / lint / coverage
+├── scripts/                          build-ios / fetch-sudachi-rs / fetch-dictionary / lint / test
 ├── third_party/sudachi.rs.pin        Upstream commit pin (v0.6.11); the sources
 │                                     are fetched into third_party/sudachi.rs/
 │                                     and are not tracked here
@@ -218,8 +218,7 @@ Repository layout:
 ## Tests
 
 ```bash
-cd swift/Sudachi && swift test        # Swift suite (needs built xcframework)
-cargo test -p sudachi-swift-uniffi    # Rust unit + integration tests
+scripts/test.sh    # Rust then Swift suites (needs built xcframework)
 ```
 
 Dictionary-dependent tests are **skipped** (not failed) unless the core

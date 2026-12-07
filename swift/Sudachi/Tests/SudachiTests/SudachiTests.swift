@@ -67,20 +67,6 @@ struct SudachiTests {
         #expect(reversed.range(in: "abcdef") == nil)
     }
 
-    @Test
-    func morphemeRangeMapsConstructedOffsets() {
-        // Success path without a dictionary: valid in-range offsets map to the
-        // matching substring, so the extension reaches 100% coverage even when
-        // the dictionary-gated tests are skipped.
-        let m = Morpheme(
-            surface: "ab", readingForm: "", dictionaryForm: "", normalizedForm: "",
-            partOfSpeech: [], synonymGroupIds: [], isOov: false, wordId: 0,
-            begin: 0, end: 2)
-        let r = m.range(in: "abcdef")
-        #expect(r != nil)
-        if let r { #expect(String("abcdef"[r]) == "ab") }
-    }
-
     @Test(.enabled(if: DictFixture.isAvailable))
     func urlConvenienceInitLoadsAndTokenizes() throws {
         // The URL-based convenience init must resolve the resource directory

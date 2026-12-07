@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project aims
 to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `scripts/test.sh` runs the Rust and Swift suites, including the framework
+  bridge `swift test` needs; CI and the Release workflow use it, and the
+  release tests the exact archive it publishes.
+
+### Removed
+- The 100% line-coverage gates (`scripts/coverage.sh`) and the helpers and
+  tests that existed only to satisfy them.
+
 ## [0.4.1] - 2026-11-07
 
 ### Added

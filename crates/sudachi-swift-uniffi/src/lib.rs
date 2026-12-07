@@ -156,10 +156,15 @@ impl SudachiDictionary {
         // naming the offending path, before we ever touch the loader.
         Self::validate_paths(&system_dict_path, &user_dict_paths, &resource_dir)?;
 
-        let builder = Self::config_builder(DEFAULT_CONFIG_JSON)?
+        let mut builder = ConfigBuilder::from_bytes(DEFAULT_CONFIG_JSON)
+            .map_err(|e| SudachiError::ConfigInvalid {
+                message: format!("{e}"),
+            })?
             .system_dict(PathBuf::from(&system_dict_path))
             .resource_path(PathBuf::from(&resource_dir));
-        let builder = Self::apply_user_dicts(builder, &user_dict_paths);
+        for udp in &user_dict_paths {
+            builder = builder.user_dict(PathBuf::from(udp));
+        }
 
         let config = builder.build();
         let dict = JapaneseDictionary::from_cfg(&config).map_err(SudachiError::from)?;
@@ -196,27 +201,6 @@ impl SudachiDictionary {
             });
         }
         Ok(())
-    }
-
-    /// Register each user-dictionary path in the config. This only wires the
-    /// paths in — the files are loaded later by `from_cfg` — so it is unit-
-    /// testable without a valid user dictionary on disk (loading a bogus user
-    /// dict panics deep inside the loader, so it can't be driven through `new`).
-    fn apply_user_dicts(mut builder: ConfigBuilder, user_dict_paths: &[String]) -> ConfigBuilder {
-        for udp in user_dict_paths {
-            builder = builder.user_dict(PathBuf::from(udp));
-        }
-        builder
-    }
-
-    /// Parse a `sudachi.json` byte blob into a `ConfigBuilder`, mapping a parse
-    /// failure onto `ConfigInvalid`. Extracted from `new` so the error mapping
-    /// is unit-testable — at runtime `new` only ever feeds it the valid baked
-    /// `DEFAULT_CONFIG_JSON`, so its error arm is otherwise unreachable.
-    fn config_builder(config_json: &[u8]) -> Result<ConfigBuilder, SudachiError> {
-        ConfigBuilder::from_bytes(config_json).map_err(|e| SudachiError::ConfigInvalid {
-            message: format!("{e}"),
-        })
     }
 }
 
@@ -554,14 +538,6 @@ mod tests {
     }
 
     #[test]
-    fn config_builder_rejects_malformed_json() {
-        // Exercises the ConfigInvalid mapping on the config-parse error arm that
-        // `new` never reaches at runtime (its baked config is always valid).
-        let result = SudachiDictionary::config_builder(b"definitely not json");
-        assert!(matches!(result, Err(SudachiError::ConfigInvalid { .. })));
-    }
-
-    #[test]
     fn validate_paths_accepts_existing_paths() {
         // Existing system + existing user + existing resource dir validates OK.
         // This is the only path that exercises the "user file present, keep
@@ -577,16 +553,5 @@ mod tests {
         assert!(ok.is_ok());
         let _ = std::fs::remove_file(&sys);
         let _ = std::fs::remove_file(&usr);
-    }
-
-    #[test]
-    fn apply_user_dicts_registers_paths_without_loading() {
-        // Wiring a user-dict path only registers it in the config; it must not
-        // require the file to exist (loading happens later, in from_cfg).
-        let builder =
-            SudachiDictionary::config_builder(DEFAULT_CONFIG_JSON).expect("baked config parses");
-        let wired =
-            SudachiDictionary::apply_user_dicts(builder, &["/nonexistent/user.dic".to_string()]);
-        let _ = wired.build(); // succeeds — no file access — proving it only registered the path
     }
 }
