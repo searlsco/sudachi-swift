@@ -10,6 +10,16 @@ to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `scripts/test.sh` runs the Rust and Swift suites, including the framework
   bridge `swift test` needs; CI and the Release workflow use it, and the
   release tests the exact archive it publishes.
+- sudachi.rs is a Cargo git dependency pinned by `rev`, replacing
+  `third_party/sudachi.rs.pin` and `scripts/fetch-sudachi-rs.sh`. SwiftPM
+  consumers still never fetch the Rust sources. `char.def` and `unk.def` are
+  committed beside `default_config.json`, and `scripts/fetch-dictionary.sh`
+  copies them from there.
+- `rust-toolchain.toml` names the stable toolchain and its Apple targets, and
+  `scripts/build-ios.sh` builds, checks and packages every slice from one
+  table, checking each slice's Mach-O platform.
+- `CONTRIBUTING.md` gave way to a Development section in the README and an
+  `AGENTS.md`.
 
 ### Removed
 - **Breaking:** `tokenizeWithMode`, `tokenizeLite`, `tokenizeLiteWithMode`,

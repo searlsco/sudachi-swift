@@ -16,7 +16,7 @@ The same way [SudachiPy](https://github.com/WorksApplications/sudachi.rs/tree/de
 gives Sudachi to Python, this package gives it to Swift.
 
 - **Targets:** iOS / iPadOS 17+, visionOS 1+, macOS 14+, tvOS 17+ (Apple Silicon; see
-  [Building from source](#building-from-source) for Intel).
+  [Development](#development) for Intel).
 - **Distribution:** Swift Package Manager, with the Rust core shipped as a
   prebuilt binary `.xcframework`.
 
@@ -168,58 +168,33 @@ immutable and `mmap`-shared, so extra tokenizers are nearly free.
 Cold-start dictionary load stays under 10 ms because the `.dic` is `mmap`'d,
 not parsed.
 
-## Building from source
+## Development
 
-Only needed if you're contributing or need an architecture the prebuilt
-`.xcframework` doesn't cover (it ships arm64-only; Intel builds fine from
-source):
-
-```bash
-# 1. Rust toolchain + Apple targets
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-source "$HOME/.cargo/env"
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin \
-  aarch64-apple-ios-macabi aarch64-apple-visionos aarch64-apple-visionos-sim
-# (the tvOS slices are tier-3 Rust targets; build-ios.sh installs the nightly
-#  pinned as TVOS_NIGHTLY, with rust-src, and builds them with -Zbuild-std)
-
-# 2. Clone (no submodules — the pinned sudachi.rs sources are fetched on demand
-#    by the scripts below, into third_party/sudachi.rs)
-git clone https://github.com/searlsco/sudachi-swift.git
-cd sudachi-swift
-
-# 3. Dictionary (for tests) + build
-scripts/fetch-dictionary.sh
-scripts/build-ios.sh          # → build/Sudachi.xcframework (~5 min cold)
-```
-
-Repository layout:
-
-```
-.
-├── Cargo.toml                        Rust workspace (excludes third_party/)
-├── crates/sudachi-swift-uniffi/      UniFFI wrapper crate
-│   ├── src/lib.rs                    Tokenizer, Dictionary, Morpheme types
-│   ├── src/sudachi_swift.udl         UniFFI interface definition
-│   └── tests/                        Dictionary-gated integration tests
-├── swift/Sudachi/                    SPM package (dev manifest + tests)
-│   ├── Sources/Sudachi/              Generated bindings + hand-written helpers
-│   └── Tests/SudachiTests/
-├── scripts/                          build-ios / fetch-sudachi-rs / fetch-dictionary / lint / test
-├── third_party/sudachi.rs.pin        Upstream commit pin (v0.6.11); the sources
-│                                     are fetched into third_party/sudachi.rs/
-│                                     and are not tracked here
-```
-
-## Tests
+Only needed to change the binding, or for an architecture the prebuilt
+`.xcframework` doesn't cover (it ships arm64 only; Intel builds fine from
+source). Requires macOS with Xcode and [rustup](https://rustup.rs);
+`rust-toolchain.toml` pins the stable toolchain and its Apple targets, and
+`scripts/build-ios.sh` installs the nightly the tier-3 tvOS slices need.
 
 ```bash
-scripts/test.sh    # Rust then Swift suites (needs built xcframework)
+scripts/fetch-dictionary.sh core   # core dictionary + char.def/unk.def, for tests
+scripts/build-ios.sh               # → build/Sudachi.xcframework and Sudachi.swift
+scripts/test.sh                    # Rust, then Swift against the local build
+scripts/lint-swift.sh              # swift-format (--fix to rewrite)
+cargo fmt --all --check
+cargo clippy -p sudachi-swift-uniffi --all-targets -- -D warnings
 ```
 
 Dictionary-dependent tests are **skipped** (not failed) unless the core
-dictionary is present at `dictionaries/system_core.dic` — fetch it with
-`scripts/fetch-dictionary.sh`, or point elsewhere with `SUDACHI_DICT_DIR`.
+dictionary is at `dictionaries/system_core.dic`, or `SUDACHI_DICT_DIR` points
+at one. sudachi.rs is a Cargo git dependency pinned by `rev` in
+`crates/sudachi-swift-uniffi/Cargo.toml`.
+
+To change the API, edit `crates/sudachi-swift-uniffi/src/lib.rs` and its
+`sudachi_swift.udl`, run `scripts/build-ios.sh`, and commit the regenerated
+`swift/Sudachi/Sources/Sudachi/Sudachi.swift` (never edit it by hand). The
+root `Package.swift` is the consumer manifest; `swift/Sudachi/Package.swift`
+is the development one, linking the local build.
 
 ## License
 
@@ -238,7 +213,4 @@ dictionary is present at `dictionaries/system_core.dic` — fetch it with
 This is an **independent, community-maintained binding** — not affiliated with
 or endorsed by Works Applications.
 
-## Project docs
-
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — build, test, and API-change workflow.
-- [`CHANGELOG.md`](CHANGELOG.md)
+See [`CHANGELOG.md`](CHANGELOG.md) for release history.
