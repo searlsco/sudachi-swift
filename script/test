@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Every lane: script/check, then build/Sudachi.xcframework, then the Swift
+# suite against it (script/test_fast).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+script/check
+
+echo "==> Build xcframework"
+script/build-ios.sh
+
+echo "==> swift test"
+script/test_fast

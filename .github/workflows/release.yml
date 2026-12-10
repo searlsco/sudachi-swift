@@ -33,7 +33,7 @@ jobs:
           fi
 
       - name: Build xcframework
-        run: scripts/build-ios.sh
+        run: script/build-ios.sh
 
       - name: Archive xcframework
         run: |
@@ -53,13 +53,14 @@ jobs:
 
       - name: Fetch dictionary
         if: steps.dict-cache.outputs.cache-hit != 'true'
-        run: scripts/fetch-dictionary.sh core 20260723
+        run: script/fetch-dictionary.sh core 20260723
 
       - name: Test the archived xcframework
         run: |
           rm -rf build/Sudachi.xcframework
           ditto -x -k build/Sudachi.xcframework.zip build
-          scripts/test.sh
+          script/check
+          script/test_fast
 
       - name: Compute checksum
         id: checksum

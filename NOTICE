@@ -34,7 +34,7 @@ Downstream obligation: SudachiDict dictionary data
 
 Sudachi requires a SudachiDict system dictionary (system_*.dic) at runtime.
 This package does not ship it — it is downloaded separately (see
-scripts/fetch-dictionary.sh) and bundled by the consuming application.
+script/fetch-dictionary.sh) and bundled by the consuming application.
 
 IF YOU REDISTRIBUTE A SUDACHIDICT .dic FILE (for example, by embedding it in
 your app bundle), you must retain the attributions required by SudachiDict's

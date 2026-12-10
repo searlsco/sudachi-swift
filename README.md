@@ -40,7 +40,7 @@ See [The dictionary](#the-dictionary) below; it's a one-time setup.
 import Sudachi
 
 // Point at a SudachiDict layout: system_core.dic with char.def / unk.def
-// next to it (scripts/fetch-dictionary.sh produces exactly this).
+// next to it (script/fetch-dictionary.sh produces exactly this).
 let dict = try SudachiDictionary(
     systemDictionary: URL(fileURLWithPath: "/path/to/dictionaries/system_core.dic"))
 
@@ -82,9 +82,9 @@ system dictionary (`system_*.dic`) plus two small resource files
 ### For development and tests
 
 ```bash
-scripts/fetch-dictionary.sh                # core edition (≈70 MB download)
-scripts/fetch-dictionary.sh small          # or: small / full
-scripts/fetch-dictionary.sh core 20260723  # pin a specific version
+script/fetch-dictionary.sh                # core edition (≈70 MB download)
+script/fetch-dictionary.sh small          # or: small / full
+script/fetch-dictionary.sh core 20260723  # pin a specific version
 ```
 
 This downloads into `dictionaries/` (gitignored) together with `char.def`,
@@ -174,13 +174,15 @@ Only needed to change the binding, or for an architecture the prebuilt
 `.xcframework` doesn't cover (it ships arm64 only; Intel builds fine from
 source). Requires macOS with Xcode and [rustup](https://rustup.rs);
 `rust-toolchain.toml` pins the stable toolchain and its Apple targets, and
-`scripts/build-ios.sh` installs the nightly the tier-3 tvOS slices need.
+`script/build-ios.sh` installs the nightly the tier-3 tvOS slices need.
 
 ```bash
-scripts/fetch-dictionary.sh core   # core dictionary + char.def/unk.def, for tests
-scripts/build-ios.sh               # → build/Sudachi.xcframework and Sudachi.swift
-scripts/test.sh                    # Rust, then Swift against the local build
-scripts/lint-swift.sh              # swift-format (--fix to rewrite)
+script/fetch-dictionary.sh core   # core dictionary + char.def/unk.def, for tests
+script/build-ios.sh               # → build/Sudachi.xcframework and Sudachi.swift
+script/test_fast                  # swift test against the local build: the loop
+script/check                      # swift-format lint, then cargo test: once before merging
+script/test                       # check, build-ios.sh, then test_fast
+script/lint                       # swift-format (--fix to rewrite)
 cargo fmt --all --check
 cargo clippy -p sudachi-swift-uniffi --all-targets -- -D warnings
 ```
@@ -191,7 +193,7 @@ at one. sudachi.rs is a Cargo git dependency pinned by `rev` in
 `crates/sudachi-swift-uniffi/Cargo.toml`.
 
 To change the API, edit `crates/sudachi-swift-uniffi/src/lib.rs` and its
-`sudachi_swift.udl`, run `scripts/build-ios.sh`, and commit the regenerated
+`sudachi_swift.udl`, run `script/build-ios.sh`, and commit the regenerated
 `swift/Sudachi/Sources/Sudachi/Sudachi.swift` (never edit it by hand). The
 root `Package.swift` is the consumer manifest; `swift/Sudachi/Package.swift`
 is the development one, linking the local build.

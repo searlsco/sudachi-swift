@@ -66,13 +66,13 @@ jobs:
 
       - name: Fetch dictionary
         if: steps.dict-cache.outputs.cache-hit != 'true'
-        run: scripts/fetch-dictionary.sh core 20260723
+        run: script/fetch-dictionary.sh core 20260723
 
       - name: Build xcframework
-        run: scripts/build-ios.sh
+        run: script/build-ios.sh
 
-      - name: Swift lint (swift-format)
-        run: scripts/lint-swift.sh
+      - name: Lint and Rust tests
+        run: script/check
 
-      - name: Test
-        run: scripts/test.sh
+      - name: Swift tests
+        run: script/test_fast

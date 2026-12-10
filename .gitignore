@@ -6,7 +6,7 @@ Cargo.lock.bak
 # Build artifacts
 build/
 
-# Dictionary blobs (downloaded by scripts/fetch-dictionary.sh, too
+# Dictionary blobs (downloaded by script/fetch-dictionary.sh, too
 # large to track in git — 40-700 MB depending on edition)
 dictionaries/
 

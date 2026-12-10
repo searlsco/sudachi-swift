@@ -1,4 +1,4 @@
-# The stable Apple targets scripts/build-ios.sh builds; rustup installs any
+# The stable Apple targets script/build-ios.sh builds; rustup installs any
 # that are missing on first use. The tvOS slices build on the nightly pinned in
 # build-ios.sh instead, since tvOS has no prebuilt std.
 [toolchain]

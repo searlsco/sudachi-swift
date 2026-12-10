@@ -7,9 +7,11 @@ to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
-- `scripts/test.sh` runs the Rust and Swift suites, including the framework
-  bridge `swift test` needs; CI and the Release workflow use it, and the
-  release tests the exact archive it publishes.
+- Development scripts live in `script/`. `script/test_fast` runs the Swift
+  suite with the framework bridge `swift test` needs, `script/check` runs
+  swift-format lint and the Rust suite, and `script/test` runs check, builds
+  the xcframework, then test_fast; CI and the Release workflow run check and
+  test_fast, and the release tests the exact archive it publishes.
 - sudachi.rs is a Cargo git dependency pinned by `rev`, replacing
   `third_party/sudachi.rs.pin` and `scripts/fetch-sudachi-rs.sh`. SwiftPM
   consumers still never fetch the Rust sources. `char.def` and `unk.def` are

@@ -2,7 +2,7 @@
 import PackageDescription
 
 // Local development / test manifest: links the xcframework you build with
-// scripts/build-ios.sh. The root Package.swift is the one remote consumers use.
+// script/build-ios.sh. The root Package.swift is the one remote consumers use.
 let package = Package(
     name: "Sudachi",
     platforms: [

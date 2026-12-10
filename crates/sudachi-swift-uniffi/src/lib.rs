@@ -2,7 +2,7 @@
 //! — the Sudachi Japanese morphological analyzer — to Swift (iOS/macOS).
 //!
 //! The Swift-facing surface is defined by `sudachi_swift.udl` and implemented
-//! here; `scripts/build-ios.sh` regenerates the Swift bindings and the
+//! here; `script/build-ios.sh` regenerates the Swift bindings and the
 //! `Sudachi.xcframework` from the two.
 //!
 //! The hand-written code here is 100% safe Rust; the only `unsafe` in the

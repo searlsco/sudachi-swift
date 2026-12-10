@@ -10,10 +10,10 @@
 #                           .dic; they must accompany any redistribution)
 #
 # Usage:
-#   scripts/fetch-dictionary.sh                    # core (default)
-#   scripts/fetch-dictionary.sh small              # small (~40 MB)
-#   scripts/fetch-dictionary.sh full               # full (~700 MB)
-#   scripts/fetch-dictionary.sh core 20260723      # pin a specific version
+#   script/fetch-dictionary.sh                    # core (default)
+#   script/fetch-dictionary.sh small              # small (~40 MB)
+#   script/fetch-dictionary.sh full               # full (~700 MB)
+#   script/fetch-dictionary.sh core 20260723      # pin a specific version
 
 set -euo pipefail
 

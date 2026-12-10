@@ -6,17 +6,18 @@ Commands are in the README's Development section. Rules that are easy to break:
   never name a private app, repository, bundle id or local path; say "a
   consumer app".
 - LTO stays off in `[profile.release]`: it embeds LLVM bitcode that Xcode's
-  previews JIT cannot parse. `scripts/build-ios.sh` fails on any `__LLVM`
+  previews JIT cannot parse. `script/build-ios.sh` fails on any `__LLVM`
   segment.
 - The framework slices are dynamic, never static archives: the previews JIT
   cannot load symbols out of archive members.
-- Add or change a platform in the `SLICES` table of `scripts/build-ios.sh`,
+- Add or change a platform in the `SLICES` table of `script/build-ios.sh`,
   in `rust-toolchain.toml` for a stable target, and in both `Package.swift`
   manifests.
 - `swift test` cannot load the dynamic framework without the
-  `PackageFrameworks` symlink; run tests through `scripts/test.sh`.
+  `PackageFrameworks` symlink; run Swift tests through `script/test_fast`
+  (`script/check` is lint and the Rust suite; `script/test` is everything).
 - Never edit `swift/Sudachi/Sources/Sudachi/Sudachi.swift` by hand;
-  `scripts/build-ios.sh` regenerates it.
+  `script/build-ios.sh` regenerates it.
 - Releases come only from the Release workflow, which rewrites the root
   `Package.swift` url and checksum. Consumer apps pin an exact version, so
   bump their pins after a release.

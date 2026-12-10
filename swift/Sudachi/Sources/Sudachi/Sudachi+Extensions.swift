@@ -6,7 +6,7 @@ import Foundation
 
 extension SudachiDictionary {
     /// Opens a dictionary directory laid out like the output of
-    /// `scripts/fetch-dictionary.sh` — the system dictionary plus `char.def` /
+    /// `script/fetch-dictionary.sh` — the system dictionary plus `char.def` /
     /// `unk.def` sitting next to it:
     ///
     /// ```

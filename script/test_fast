@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The Swift suite against the local build/Sudachi.xcframework with one
+# `swift test`, and nothing else: the loop while changing the Swift side.
+# Run script/build-ios.sh first (script/test does). Dictionary-dependent tests
+# skip unless the core dictionary is at dictionaries/system_core.dic
+# (script/fetch-dictionary.sh core) or SUDACHI_DICT_DIR points at one.
+# Extra arguments go to swift test.
+set -euo pipefail
+cd "$(dirname "$0")/../swift/Sudachi"
+
+if [ ! -d ../../build/Sudachi.xcframework ]; then
+  echo "script/test_fast: no build/Sudachi.xcframework; run script/build-ios.sh" >&2
+  exit 1
+fi
+
+# Swift Build copies the binary-target framework into Products/Debug but only
+# adds an rpath for Products/Debug/PackageFrameworks, so `swift test` can't
+# dlopen the dynamic framework without this bridge. Safe to create before the
+# build: the symlink dangles until Swift Build copies the framework.
+mkdir -p .build/out/Products/Debug/PackageFrameworks
+ln -sfn ../sudachi_swiftFFI.framework \
+  .build/out/Products/Debug/PackageFrameworks/sudachi_swiftFFI.framework
+exec swift test --disable-xctest "$@"

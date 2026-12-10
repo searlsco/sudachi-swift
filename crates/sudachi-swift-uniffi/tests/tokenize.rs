@@ -4,7 +4,7 @@
 //! cannot reach without a dictionary (`run_full` and
 //! `tokenize`, including its error path). They are gated on the core
 //! dictionary being present at `dictionaries/system_core.dic` — fetch it with
-//! `scripts/fetch-dictionary.sh core`, or point `SUDACHI_DICT_DIR` elsewhere.
+//! `script/fetch-dictionary.sh core`, or point `SUDACHI_DICT_DIR` elsewhere.
 //! When the dictionary is absent each test is a no-op, mirroring the Swift
 //! suite's `.enabled(if:)` skip so the run is honest rather than red.
 

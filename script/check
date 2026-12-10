@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# The once-before-merge checks that need no xcframework: swift-format lint,
+# then the Rust suite.
+set -euo pipefail
+
+if [ -f "$HOME/.cargo/env" ]; then
+  # shellcheck source=/dev/null
+  source "$HOME/.cargo/env"
+fi
+cd "$(dirname "$0")/.."
+
+echo "==> Lint"
+script/lint
+
+echo "==> cargo test"
+cargo test -p sudachi-swift-uniffi
