@@ -1,8 +1,8 @@
 //! Dictionary-backed integration tests for the Rust FFI wrapper.
 //!
 //! These exercise the tokenizer hot paths that the pure unit tests in `lib.rs`
-//! cannot reach without a dictionary (`run_full`, `run_lite`, and every
-//! `tokenize*` method, including their error paths). They are gated on the core
+//! cannot reach without a dictionary (`run_full` and
+//! `tokenize`, including its error path). They are gated on the core
 //! dictionary being present at `dictionaries/system_core.dic` — fetch it with
 //! `scripts/fetch-dictionary.sh core`, or point `SUDACHI_DICT_DIR` elsewhere.
 //! When the dictionary is absent each test is a no-op, mirroring the Swift
@@ -77,59 +77,7 @@ fn loads_and_tokenizes_full_morphemes() {
 }
 
 #[test]
-fn tokenize_with_mode_restores_default() {
-    require_dict!();
-    let tok = make_tokenizer(SplitMode::C);
-    let split = tok
-        .tokenize_with_mode("国家公務員".to_string(), SplitMode::A)
-        .unwrap();
-    let whole = tok.tokenize("国家公務員".to_string()).unwrap();
-    assert!(split.len() >= whole.len());
-    // Default mode (C) must be intact after an explicit-mode call.
-    let again = tok.tokenize("国家公務員".to_string()).unwrap();
-    assert_eq!(
-        again.iter().map(|m| &m.surface).collect::<Vec<_>>(),
-        whole.iter().map(|m| &m.surface).collect::<Vec<_>>(),
-    );
-}
-
-#[test]
-fn lite_and_batch_paths() {
-    require_dict!();
-    let tok = make_tokenizer(SplitMode::C);
-
-    let lite = tok.tokenize_lite("勉強する".to_string()).unwrap();
-    assert!(!lite.is_empty());
-    let l = &lite[0];
-    let _ = (
-        &l.dictionary_form,
-        &l.reading_form,
-        &l.part_of_speech,
-        l.pos_id,
-    );
-
-    let lite_a = tok
-        .tokenize_lite_with_mode("国家公務員".to_string(), SplitMode::A)
-        .unwrap();
-    let lite_c = tok
-        .tokenize_lite_with_mode("国家公務員".to_string(), SplitMode::C)
-        .unwrap();
-    assert!(lite_a.len() >= lite_c.len());
-
-    let many = tok
-        .tokenize_many(vec!["今日は".to_string(), String::new()])
-        .unwrap();
-    assert_eq!(many.len(), 2);
-    assert!(many[1].is_empty()); // empty input -> empty list, not an error
-
-    let many_mode = tok
-        .tokenize_many_with_mode(vec!["今日は".to_string(), "勉強".to_string()], SplitMode::A)
-        .unwrap();
-    assert_eq!(many_mode.len(), 2);
-}
-
-#[test]
-fn overlong_input_errors_on_every_path() {
+fn overlong_input_errors() {
     require_dict!();
     let tok = make_tokenizer(SplitMode::C);
     // > MAX_LENGTH (u16::MAX / 4 * 3 = 49_149 bytes) -> InputTooLong, which
@@ -137,19 +85,9 @@ fn overlong_input_errors_on_every_path() {
     let huge = "a".repeat(60_000);
 
     assert!(matches!(
-        tok.tokenize(huge.clone()),
+        tok.tokenize(huge),
         Err(SudachiError::Tokenization { .. })
     ));
-    assert!(tok.tokenize_lite(huge.clone()).is_err());
-    assert!(tok.tokenize_with_mode(huge.clone(), SplitMode::A).is_err());
-    assert!(tok
-        .tokenize_lite_with_mode(huge.clone(), SplitMode::A)
-        .is_err());
-    assert!(tok.tokenize_many(vec![huge.clone()]).is_err());
-
-    // Batch-with-mode must propagate the first item's error (covers the break
-    // arm) and still restore the default mode afterwards.
-    let batch = tok.tokenize_many_with_mode(vec!["ok".to_string(), huge], SplitMode::A);
-    assert!(batch.is_err());
+    // The tokenizer stays usable after the error.
     assert!(tok.tokenize("今日".to_string()).is_ok());
 }

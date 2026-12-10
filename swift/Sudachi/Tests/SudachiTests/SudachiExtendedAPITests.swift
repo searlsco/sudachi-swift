@@ -29,27 +29,12 @@ struct SudachiExtendedAPITests {
     }
 
     @Test(.enabled(if: DictFixture.isAvailable))
-    func splitModeOnSubstring() throws {
+    func splitModeSetsGranularity() throws {
         let dict = try DictFixture.makeDictionary()
-        let tok = try SudachiTokenizer(dictionary: dict, mode: .c)
-
-        // First tokenize "国家公務員大学" in Mode C — gets a coarse breakdown.
-        let coarse = try tok.tokenize(text: "国家公務員大学")
-        #expect(
-            coarse.allSatisfy { $0.partOfSpeech.first == "名詞" || $0.partOfSpeech.first == "接尾辞" })
-
-        // Now tap on the first morpheme and re-tokenize that substring in Mode A
-        // — should give finer-grained breakdown. The default-mode tokenizer is
-        // unchanged for the next call.
-        let first = try #require(coarse.first)
-        let fineGrained = try tok.tokenizeWithMode(text: first.surface, mode: .a)
-        #expect(
-            fineGrained.count >= 2,
-            "Mode A on \(first.surface) should produce multiple sub-morphemes")
-
-        // Default mode should still be C for subsequent tokenize() calls.
-        let coarseAgain = try tok.tokenize(text: "国家公務員大学")
-        #expect(coarseAgain.map(\.surface) == coarse.map(\.surface))
+        let coarse = try SudachiTokenizer(dictionary: dict, mode: .c).tokenize(text: "国家公務員")
+        let fine = try SudachiTokenizer(dictionary: dict, mode: .a).tokenize(text: "国家公務員")
+        // Mode A splits the compound more finely than Mode C.
+        #expect(fine.count > coarse.count)
     }
 
     @Test
@@ -96,91 +81,5 @@ struct SudachiExtendedAPITests {
         #expect(m != nil)
         // Either populated or empty — both fine, just exercising the API path.
         _ = m?.synonymGroupIds
-    }
-
-    // MARK: - Lean / batch API
-
-    @Test(.enabled(if: DictFixture.isAvailable))
-    func liteMatchesFullTokenize() throws {
-        let dict = try DictFixture.makeDictionary()
-        let tok = try SudachiTokenizer(dictionary: dict, mode: .c)
-
-        let text = "今日は勉強する"
-        let full = try tok.tokenize(text: text)
-        let lite = try tok.tokenizeLite(text: text)
-
-        // Same segmentation.
-        #expect(lite.map(\.surface) == full.map(\.surface))
-        #expect(lite.map(\.dictionaryForm) == full.map(\.dictionaryForm))
-        #expect(lite.map(\.readingForm) == full.map(\.readingForm))
-
-        // POS pre-joined on the Rust side equals the Swift-side join of the
-        // full morpheme's components.
-        for (l, f) in zip(lite, full) {
-            #expect(l.partOfSpeech == f.partOfSpeech.joined(separator: ","))
-        }
-
-        // pos_id is populated (non-OOV tokens have a real connection id).
-        let benkyou = lite.first { $0.surface == "勉強" }
-        #expect(benkyou != nil)
-        #expect(benkyou!.partOfSpeech.hasPrefix("名詞"))
-    }
-
-    @Test(.enabled(if: DictFixture.isAvailable))
-    func liteWithModeRespectsMode() throws {
-        let dict = try DictFixture.makeDictionary()
-        let tok = try SudachiTokenizer(dictionary: dict, mode: .c)
-
-        let liteA = try tok.tokenizeLiteWithMode(text: "国家公務員", mode: .a)
-        let liteC = try tok.tokenizeLiteWithMode(text: "国家公務員", mode: .c)
-        #expect(liteA.count >= liteC.count)
-
-        // Default mode unaffected after an explicit-mode call.
-        let again = try tok.tokenizeLite(text: "国家公務員")
-        #expect(again.map(\.surface) == liteC.map(\.surface))
-    }
-
-    @Test(.enabled(if: DictFixture.isAvailable))
-    func batchMatchesPerText() throws {
-        let dict = try DictFixture.makeDictionary()
-        let tok = try SudachiTokenizer(dictionary: dict, mode: .c)
-
-        let texts = ["今日は", "勉強する", "", "美味しいラーメン"]
-        let batch = try tok.tokenizeMany(texts: texts)
-        #expect(batch.count == texts.count)
-
-        for (i, text) in texts.enumerated() {
-            let single = try tok.tokenizeLite(text: text)
-            #expect(batch[i].map(\.surface) == single.map(\.surface))
-            #expect(batch[i].map(\.partOfSpeech) == single.map(\.partOfSpeech))
-            #expect(batch[i].map(\.posId) == single.map(\.posId))
-        }
-
-        // Empty input → empty token list, not an error.
-        #expect(batch[2].isEmpty)
-    }
-
-    @Test(.enabled(if: DictFixture.isAvailable))
-    func batchWithModeRespectsModeAndRestores() throws {
-        let dict = try DictFixture.makeDictionary()
-        let tok = try SudachiTokenizer(dictionary: dict, mode: .c)
-
-        let texts = ["国家公務員", "今日は"]
-        let batchA = try tok.tokenizeManyWithMode(texts: texts, mode: .a)
-        #expect(batchA.count == texts.count)
-
-        // Each item matches the single-text lite-with-mode result.
-        for (i, text) in texts.enumerated() {
-            let single = try tok.tokenizeLiteWithMode(text: text, mode: .a)
-            #expect(batchA[i].map(\.surface) == single.map(\.surface))
-        }
-
-        // Mode A splits the compound more finely than the default C.
-        let batchDefault = try tok.tokenizeMany(texts: texts)
-        #expect(batchA[0].count >= batchDefault[0].count)
-
-        // Default mode (C) is intact after the explicit-mode batch.
-        let again = try tok.tokenizeLite(text: "国家公務員")
-        #expect(again.map(\.surface) == batchDefault[0].map(\.surface))
     }
 }

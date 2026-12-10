@@ -127,19 +127,6 @@ pub struct Morpheme {
     pub end: u32,
 }
 
-// ----- Morpheme (compact FFI value type) -----
-
-/// Lean morpheme carrying only the fields the Swift display/merge pipeline
-/// consumes, with `part_of_speech` pre-joined into a single comma string
-/// and a raw `pos_id` for cheap integer checks. See `tokenize_lite`.
-pub struct MorphemeLite {
-    pub surface: String,
-    pub dictionary_form: String,
-    pub reading_form: String,
-    pub part_of_speech: String,
-    pub pos_id: u16,
-}
-
 // ----- Dictionary -----
 
 pub struct SudachiDictionary {
@@ -217,8 +204,6 @@ impl SudachiTokenizer {
     /// future failure modes (e.g. per-tokenizer config) without a breaking
     /// signature change.
     pub fn new(dictionary: Arc<SudachiDictionary>, mode: SplitMode) -> Result<Self, SudachiError> {
-        // The underlying stateful tokenizer holds the default mode; `*_with_mode`
-        // calls temporarily override and then restore it (see `tokenize`).
         let tok = StatefulTokenizer::new(dictionary.inner.clone(), mode.into());
         Ok(Self {
             dict: dictionary.inner.clone(),
@@ -227,86 +212,12 @@ impl SudachiTokenizer {
     }
 
     pub fn tokenize(&self, text: String) -> Result<Vec<Morpheme>, SudachiError> {
-        // Invariant: outside a `*_with_mode` call the underlying tokenizer is
-        // always at `default_mode`, so the default path needs no mode juggling.
         let mut tok = self.tok.lock();
         Self::run_full(&self.dict, &mut tok, &text)
     }
 
-    pub fn tokenize_with_mode(
-        &self,
-        text: String,
-        mode: SplitMode,
-    ) -> Result<Vec<Morpheme>, SudachiError> {
-        let mut tok = self.tok.lock();
-        let restore = tok.set_mode(mode.into());
-        let out = Self::run_full(&self.dict, &mut tok, &text);
-        // Restore whether or not tokenization succeeded, so mode never leaks
-        // into the next call.
-        let _ = tok.set_mode(restore);
-        out
-    }
-
-    // ----- Lean / batch API (additive; existing methods unchanged) -----
-
-    /// Lean single-text tokenize. See `MorphemeLite`.
-    pub fn tokenize_lite(&self, text: String) -> Result<Vec<MorphemeLite>, SudachiError> {
-        let mut tok = self.tok.lock();
-        Self::run_lite(&self.dict, &mut tok, &text)
-    }
-
-    /// Lean single-text tokenize with an explicit split mode.
-    pub fn tokenize_lite_with_mode(
-        &self,
-        text: String,
-        mode: SplitMode,
-    ) -> Result<Vec<MorphemeLite>, SudachiError> {
-        let mut tok = self.tok.lock();
-        let restore = tok.set_mode(mode.into());
-        let out = Self::run_lite(&self.dict, &mut tok, &text);
-        let _ = tok.set_mode(restore);
-        out
-    }
-
-    /// Batch tokenize using the tokenizer's default mode.
-    pub fn tokenize_many(
-        &self,
-        texts: Vec<String>,
-    ) -> Result<Vec<Vec<MorphemeLite>>, SudachiError> {
-        let mut tok = self.tok.lock();
-        let mut out = Vec::with_capacity(texts.len());
-        for text in &texts {
-            out.push(Self::run_lite(&self.dict, &mut tok, text)?);
-        }
-        Ok(out)
-    }
-
-    /// Batch tokenize with an explicit split mode, holding the lock once for
-    /// the whole batch so we pay a single FFI crossing and a single lock.
-    pub fn tokenize_many_with_mode(
-        &self,
-        texts: Vec<String>,
-        mode: SplitMode,
-    ) -> Result<Vec<Vec<MorphemeLite>>, SudachiError> {
-        let mut tok = self.tok.lock();
-        let restore = tok.set_mode(mode.into());
-        let mut out = Vec::with_capacity(texts.len());
-        let mut result = Ok(());
-        for text in &texts {
-            match Self::run_lite(&self.dict, &mut tok, text) {
-                Ok(v) => out.push(v),
-                Err(e) => {
-                    result = Err(e);
-                    break;
-                }
-            }
-        }
-        let _ = tok.set_mode(restore);
-        result.map(|()| out)
-    }
-
     /// Tokenize one string into full `Morpheme`s with the tokenizer already
-    /// locked and its mode already set.
+    /// locked.
     fn run_full(
         dict: &Arc<JapaneseDictionary>,
         tok: &mut StatefulTokenizer<Arc<JapaneseDictionary>>,
@@ -336,35 +247,6 @@ impl SudachiTokenizer {
                 // so codepoint indices always fit u32 with room to spare.
                 begin: u32::try_from(m.begin_c()).unwrap_or(u32::MAX),
                 end: u32::try_from(m.end_c()).unwrap_or(u32::MAX),
-            })
-            .collect();
-
-        Ok(result)
-    }
-
-    /// Tokenize one string into `MorphemeLite` with the tokenizer already
-    /// locked and its mode already set.
-    fn run_lite(
-        dict: &Arc<JapaneseDictionary>,
-        tok: &mut StatefulTokenizer<Arc<JapaneseDictionary>>,
-        text: &str,
-    ) -> Result<Vec<MorphemeLite>, SudachiError> {
-        tok.reset().push_str(text);
-        tok.do_tokenize()?;
-
-        let mut morphemes = MorphemeList::empty(dict.clone());
-        morphemes.collect_results(tok)?;
-
-        let result = morphemes
-            .iter()
-            .map(|m| MorphemeLite {
-                surface: m.surface().to_string(),
-                dictionary_form: m.dictionary_form().to_string(),
-                reading_form: m.reading_form().to_string(),
-                // Pre-join here so Swift doesn't marshal N POS strings per token
-                // just to `.joined(",")` them on the other side.
-                part_of_speech: m.part_of_speech().join(","),
-                pos_id: m.part_of_speech_id(),
             })
             .collect();
 

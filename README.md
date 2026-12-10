@@ -52,9 +52,9 @@ for m in morphemes {
     print("\(m.surface) (\(furigana)) — \(m.partOfSpeech.joined(separator: "-"))")
 }
 
-// Multi-granularity: re-tokenize a substring with a different mode.
-// The default mode (.c) is preserved for the next tokenize() call.
-let compoundParts = try tokenizer.tokenizeWithMode(text: "国家公務員", mode: .a)
+// Multi-granularity: a tokenizer per split mode, over the same dictionary.
+let shortUnits = try SudachiTokenizer(dictionary: dict, mode: .a)
+let compoundParts = try shortUnits.tokenize(text: "国家公務員")
 // → [国家, 公務, 員]
 ```
 
@@ -137,19 +137,15 @@ let dict = try SudachiDictionary(
 | `SudachiDictionary` | Loaded dictionary handle (`mmap`-backed, cheap to open). Init from a directory `URL` or explicit paths. Share one across tokenizers. |
 | `SudachiTokenizer` | Tokenizer with a default split mode. Thread-safe (internally locked). |
 | `Morpheme` | Full analyzed unit: `surface`, `readingForm`, `dictionaryForm`, `normalizedForm`, `partOfSpeech: [String]`, `synonymGroupIds: [UInt32]`, `isOov`, `wordId`, `begin`, `end`. |
-| `MorphemeLite` | Compact unit for hot paths: `surface`, `dictionaryForm`, `readingForm`, `partOfSpeech` (pre-joined string), `posId`. |
 | `SplitMode` | `.a` (short units) / `.b` (medium) / `.c` (long, named-entity-like). |
 | `SudachiError` | `.DictionaryNotFound` / `.DictionaryInvalid` / `.ConfigInvalid` / `.Tokenization` — conforms to `LocalizedError`. |
-| `tokenize(text:)` / `tokenizeWithMode(text:mode:)` | Full-fidelity tokenization. |
-| `tokenizeLite(text:)` / `tokenizeLiteWithMode(text:mode:)` | Lean tokenization — roughly half the FFI marshalling of the full path. |
-| `tokenizeMany(texts:)` / `tokenizeManyWithMode(texts:mode:)` | Batch: many strings in one FFI crossing under one lock (returns `MorphemeLite`; loop `tokenize` if you need full `Morpheme`s in bulk). |
+| `tokenize(text:)` | Tokenization in the tokenizer's split mode. |
 | `katakanaToHiragana(s:)` | Reading → hiragana, for furigana display. |
 | `Morpheme.range(in:)` | Maps a morpheme's offsets to `Range<String.Index>`. |
 
 **Offsets are codepoint-based** (Unicode scalar offsets — `begin_c`/`end_c` in
 sudachi.rs terms), not byte offsets. Resolve them against `text.unicodeScalars`
-or use `range(in:)`. `MorphemeLite` intentionally carries no offsets — use the
-full `Morpheme` when you need to map back into the source string.
+or use `range(in:)`.
 
 > `SudachiError` case names are UpperCamelCase (`.DictionaryNotFound`) — a
 > UniFFI convention for error enums that we surface as-is rather than wrap.

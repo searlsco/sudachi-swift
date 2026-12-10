@@ -12,6 +12,10 @@ to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   release tests the exact archive it publishes.
 
 ### Removed
+- **Breaking:** `tokenizeWithMode`, `tokenizeLite`, `tokenizeLiteWithMode`,
+  `tokenizeMany`, `tokenizeManyWithMode` and `MorphemeLite`. No consumer calls
+  them; `tokenize(text:)` remains, and a tokenizer per `SplitMode` over one
+  shared dictionary replaces the per-call mode override.
 - The 100% line-coverage gates (`scripts/coverage.sh`) and the helpers and
   tests that existed only to satisfy them.
 
