@@ -682,6 +682,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 [[package]]
 name = "sudachi"
 version = "0.6.11"
+source = "git+https://github.com/WorksApplications/sudachi.rs?rev=90fd6068c80c2fc3b63e0dbab0e341475bad4d8f#90fd6068c80c2fc3b63e0dbab0e341475bad4d8f"
 dependencies = [
  "aho-corasick",
  "bitflags",

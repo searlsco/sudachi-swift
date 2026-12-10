@@ -20,9 +20,9 @@ statically links:
 
 The default runtime configuration embedded in the binary
 (crates/sudachi-swift-uniffi/src/default_config.json) is derived from
-third_party/sudachi.rs/resources/sudachi.json (Apache-2.0). The auxiliary
-resource files char.def and unk.def used at runtime also originate from
-sudachi.rs (Apache-2.0).
+sudachi.rs' resources/sudachi.json (Apache-2.0). The auxiliary resource files
+char.def and unk.def used at runtime (crates/sudachi-swift-uniffi/src/) are
+copied unmodified from sudachi.rs' resources/ (Apache-2.0).
 
 Bindings are generated with Mozilla UniFFI (https://github.com/mozilla/uniffi-rs,
 Mozilla Public License 2.0), which is a build-time tool and is not linked into

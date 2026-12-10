@@ -29,7 +29,7 @@ use sudachi::dic::dictionary::JapaneseDictionary;
 uniffi::include_scaffolding!("sudachi_swift");
 
 /// Default `sudachi.json` baked into the binary. Source:
-/// `third_party/sudachi.rs/resources/sudachi.json` (Apache-2.0). Plugin
+/// sudachi.rs' `resources/sudachi.json` (Apache-2.0). Plugin
 /// classes here all use bundled implementations — on iOS the DSO fallback
 /// is gracefully disabled (`sudachi/src/plugin/loader.rs:70-82`).
 const DEFAULT_CONFIG_JSON: &[u8] = include_bytes!("default_config.json");

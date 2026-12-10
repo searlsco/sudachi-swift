@@ -6,9 +6,9 @@
 #   build/generated/sudachi_swiftFFI.{h,modulemap}  — C header + modulemap
 #   swift/Sudachi/Sources/Sudachi/Sudachi.swift — Swift bindings
 #
-# Requires: rustup with the stable Apple targets below installed; Xcode CLT.
-# The tvOS slices build on the pinned TVOS_NIGHTLY, installed on first run.
-# The pinned sudachi.rs sources are fetched automatically if missing.
+# Requires: rustup and Xcode CLT. The stable toolchain and its targets come from
+# rust-toolchain.toml; the tvOS slices build on the pinned TVOS_NIGHTLY. Both are
+# installed on first run.
 
 set -euo pipefail
 
@@ -18,66 +18,68 @@ if [ -f "$HOME/.cargo/env" ]; then
   source "$HOME/.cargo/env"
 fi
 
-# Prefer the rustup-managed toolchain: a Homebrew `rust` install can shadow it
-# on PATH, and that rustc has no iOS targets.
-if command -v rustup >/dev/null 2>&1; then
-  PATH="$(dirname "$(rustup which rustc)"):$PATH"
-fi
-
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/build"
 LIB_NAME="sudachi_swift"
-
+cd "$ROOT"
 mkdir -p "$BUILD"
 
-# The wrapper crate has a path dependency on third_party/sudachi.rs, which is
-# fetched on demand at a pinned commit rather than vendored as a submodule
-# (see scripts/fetch-sudachi-rs.sh). No-op once it is present at the pin.
-"$ROOT/scripts/fetch-sudachi-rs.sh"
-
-# Apple Silicon only: arm64 device, arm64 simulator, arm64 macOS, arm64 Mac
-# Catalyst, arm64 tvOS device and simulator, arm64 visionOS device and
-# simulator. The x86_64 (Intel) slices are intentionally dropped — it roughly
-# halves the artifact, and Intel Macs can build from source if ever needed.
-echo "==> Building Rust dylibs for Apple targets (arm64)"
-cd "$ROOT"
-TARGETS=(
-  aarch64-apple-ios
-  aarch64-apple-ios-sim
-  aarch64-apple-darwin
-  aarch64-apple-ios-macabi
-  aarch64-apple-visionos
-  aarch64-apple-visionos-sim
+# Every slice of the xcframework, one row each:
+#   triple  slice-dir  plist-platform  minimum-OS  Mach-O-platform  toolchain
+# Apple Silicon only. The x86_64 (Intel) slices are intentionally dropped: it
+# roughly halves the artifact, and Intel Macs can build from source if needed.
+# Mach-O platform numbers are LC_BUILD_VERSION's (<mach-o/loader.h>).
+SLICES=(
+  "aarch64-apple-ios          ios          iphoneos         17.0  2  stable"
+  "aarch64-apple-ios-sim      sim          iphonesimulator  17.0  7  stable"
+  "aarch64-apple-darwin       macos        macosx           14.0  1  stable"
+  "aarch64-apple-ios-macabi   catalyst     maccatalyst      14.0  6  stable"
+  "aarch64-apple-tvos         tvos         appletvos        17.0  3  nightly"
+  "aarch64-apple-tvos-sim     tvos-sim     appletvsimulator 17.0  8  nightly"
+  "aarch64-apple-visionos     visionos     xros             1.0   11 stable"
+  "aarch64-apple-visionos-sim visionos-sim xrsimulator      1.0   12 stable"
 )
-for target in "${TARGETS[@]}"; do
-  echo "    [$target]"
-  if [[ "$target" == aarch64-apple-visionos* ]]; then
-    XROS_DEPLOYMENT_TARGET=1.0 cargo build -p sudachi-swift-uniffi --release --target "$target"
-  else
-    cargo build -p sudachi-swift-uniffi --release --target "$target"
-  fi
-done
+
+# Prefer the rustup-managed toolchain: a Homebrew `rust` install can shadow it
+# on PATH, and that rustc has no iOS targets.
+rustup toolchain install --no-self-update > /dev/null
+STABLE_BIN="$(dirname "$(rustup which rustc)")"
 
 # tvOS is a tier-3 Rust target with no prebuilt std, so its slices build std
 # from source (-Zbuild-std, which needs rust-src) on a nightly pinned by date
-# so a rebuild reproduces the same toolchain. Its bin directory goes first
-# on PATH for these builds, like the stable one above: `cargo +toolchain`
-# and `rustup run` both still reach the stable rustc already on PATH.
+# so a rebuild reproduces the same toolchain. Each toolchain's bin directory
+# goes first on PATH for its builds: `cargo +toolchain` and `rustup run` would
+# both still reach whichever rustc is already on PATH.
 TVOS_NIGHTLY="nightly-2026-09-25"
-TVOS_TARGETS=(
-  aarch64-apple-tvos
-  aarch64-apple-tvos-sim
-)
 if ! rustup toolchain list | grep "^${TVOS_NIGHTLY}-" > /dev/null; then
   rustup toolchain install "$TVOS_NIGHTLY" --profile minimal --component rust-src
 fi
-TVOS_BIN="$(dirname "$(rustup which --toolchain "$TVOS_NIGHTLY" rustc)")"
-# tvOS 17 floor, matching the iOS 17 MinimumOSVersion in the framework plists.
-export TVOS_DEPLOYMENT_TARGET=17.0
-for target in "${TVOS_TARGETS[@]}"; do
-  echo "    [$target] ($TVOS_NIGHTLY, build-std)"
-  PATH="$TVOS_BIN:$PATH" cargo build -p sudachi-swift-uniffi --release \
-    --target "$target" -Zbuild-std=std,panic_abort
+NIGHTLY_BIN="$(dirname "$(rustup which --toolchain "$TVOS_NIGHTLY" rustc)")"
+PATH="$STABLE_BIN:$PATH"
+
+# The deployment-target variable rustc reads for a platform, if it needs one
+# set; the others keep rustc's default floor.
+deployment_target_var() {
+  case "$1" in
+    appletvos | appletvsimulator) echo "TVOS_DEPLOYMENT_TARGET" ;;
+    xros | xrsimulator)           echo "XROS_DEPLOYMENT_TARGET" ;;
+  esac
+}
+
+echo "==> Building Rust dylibs for Apple targets (arm64)"
+for row in "${SLICES[@]}"; do
+  read -r triple _ platform min_os _ toolchain <<< "$row"
+  var="$(deployment_target_var "$platform")"
+  if [ "$toolchain" = "nightly" ]; then
+    echo "    [$triple] ($TVOS_NIGHTLY, build-std)"
+    env ${var:+"$var=$min_os"} PATH="$NIGHTLY_BIN:$PATH" \
+      cargo build -p sudachi-swift-uniffi --release --target "$triple" \
+      -Zbuild-std=std,panic_abort
+  else
+    echo "    [$triple]"
+    env ${var:+"$var=$min_os"} \
+      cargo build -p sudachi-swift-uniffi --release --target "$triple"
+  fi
 done
 
 echo "==> Generating Swift bindings"
@@ -122,13 +124,12 @@ framework module ${FW_NAME} {
 EOF
 }
 
-write_info_plist() {  # <plist-path> <platform>
-  local min_key min_value platform="$2"
+write_info_plist() {  # <plist-path> <platform> <minimum-OS>
+  local min_key platform="$2" min_value="$3"
   case "$platform" in
     # Mac Catalyst frameworks are macOS-family bundles.
-    macosx | maccatalyst) min_key="LSMinimumSystemVersion"; min_value="14.0" ;;
-    xros | xrsimulator)   min_key="MinimumOSVersion";       min_value="1.0" ;;
-    *)                    min_key="MinimumOSVersion";       min_value="17.0" ;;
+    macosx | maccatalyst) min_key="LSMinimumSystemVersion" ;;
+    *)                    min_key="MinimumOSVersion" ;;
   esac
   cat > "$1" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -161,8 +162,8 @@ supported_platform_name() {
   esac
 }
 
-build_framework() {  # <target-triple> <slice-dir-name> <platform>
-  local triple="$1" slice="$2" platform="$3"
+build_framework() {  # <target-triple> <slice-dir-name> <platform> <minimum-OS>
+  local triple="$1" slice="$2" platform="$3" min_os="$4"
   local src="$ROOT/target/$triple/release/lib${LIB_NAME}.dylib"
   local fw="$FRAMEWORKS_DIR/$slice/${FW_NAME}.framework"
   local binary headers modules plist
@@ -199,38 +200,35 @@ build_framework() {  # <target-triple> <slice-dir-name> <platform>
   strip -S -x "$binary"
   cp "$HEADERS_DIR/${LIB_NAME}FFI.h" "$headers/${FW_NAME}.h"
   write_framework_modulemap "$modules"
-  write_info_plist "$plist" "$platform"
+  write_info_plist "$plist" "$platform" "$min_os"
   codesign --force --sign - "$fw" >/dev/null 2>&1
 }
 
 echo "==> Assembling dynamic frameworks"
-build_framework aarch64-apple-ios        ios      iphoneos
-build_framework aarch64-apple-ios-sim    sim      iphonesimulator
-build_framework aarch64-apple-darwin     macos    macosx
-build_framework aarch64-apple-ios-macabi catalyst maccatalyst
-build_framework aarch64-apple-tvos       tvos     appletvos
-build_framework aarch64-apple-tvos-sim   tvos-sim appletvsimulator
-build_framework aarch64-apple-visionos   visionos xros
-build_framework aarch64-apple-visionos-sim visionos-sim xrsimulator
+for row in "${SLICES[@]}"; do
+  read -r triple slice platform min_os _ _ <<< "$row"
+  build_framework "$triple" "$slice" "$platform" "$min_os"
+done
 
-# Tripwire: no binary may carry embedded LLVM bitcode (__LLVM segments), each
-# must expose the uniffi constructor as a native symbol, and each must be a
-# dylib (never a static archive — XOJIT can't materialize archive members).
-echo "==> Verifying framework binaries (dylib, bitcode-free, FFI symbols, dSYM)"
-for triple_slice in "ios" "sim" "macos" "catalyst" "tvos" "tvos-sim" "visionos" "visionos-sim"; do
-  fw="$FRAMEWORKS_DIR/$triple_slice/${FW_NAME}.framework"
+# Tripwire: each binary must be built for its slice's platform, carry no
+# embedded LLVM bitcode (__LLVM segments), expose the uniffi constructor as a
+# native symbol, and be a dylib (never a static archive — XOJIT can't
+# materialize archive members).
+echo "==> Verifying framework binaries (platform, dylib, bitcode-free, FFI symbols, dSYM)"
+XCFRAMEWORK_ARGS=()
+for row in "${SLICES[@]}"; do
+  read -r _ slice _ _ expected_platform _ <<< "$row"
+  fw="$FRAMEWORKS_DIR/$slice/${FW_NAME}.framework"
   bin="$fw/${FW_NAME}"
-  case "$triple_slice" in
-    visionos)     expected_platform=11 ;;
-    visionos-sim) expected_platform=12 ;;
-    *)            expected_platform="" ;;
-  esac
-  if [ -n "$expected_platform" ]; then
-    actual_platform="$(otool -l "$bin" | awk '/cmd LC_BUILD_VERSION/ {in_build_version=1; next} in_build_version && /platform/ {print $2; exit}')"
-    if [ "$actual_platform" != "$expected_platform" ]; then
-      echo "error: $bin has Mach-O platform ${actual_platform:-unknown}, expected $expected_platform." >&2
-      exit 1
-    fi
+  # rustc's default iOS 10 floor predates LC_BUILD_VERSION, so the iOS device
+  # slice carries the older LC_VERSION_MIN_IPHONEOS, which implies platform 2.
+  actual_platform="$(otool -l "$bin" | awk '
+    /cmd LC_VERSION_MIN_IPHONEOS/ {print 2; exit}
+    /cmd LC_BUILD_VERSION/ {in_build_version=1; next}
+    in_build_version && /platform/ {print $2; exit}')"
+  if [ "$actual_platform" != "$expected_platform" ]; then
+    echo "error: $bin has Mach-O platform ${actual_platform:-unknown}, expected $expected_platform." >&2
+    exit 1
   fi
   if ! file "$(readlink -f "$bin")" | grep "dynamically linked shared library" > /dev/null; then
     echo "error: $bin is not a dylib." >&2
@@ -259,52 +257,16 @@ for triple_slice in "ios" "sim" "macos" "catalyst" "tvos" "tvos-sim" "visionos" 
     echo "error: $dsym does not match the UUID of $bin." >&2
     exit 1
   fi
+  # Each -debug-symbols binds to the -framework preceding it, and the paths
+  # must be absolute. This is what puts a dSYM in each slice so Xcode can hand
+  # one to consuming apps' archives.
+  XCFRAMEWORK_ARGS+=(-framework "$fw" -debug-symbols "$dsym")
 done
 
-echo "==> Building xcframework (iOS, macOS, Catalyst, tvOS, visionOS device and simulator slices, all arm64)"
+echo "==> Building xcframework (${#SLICES[@]} arm64 slices)"
 XCF="$BUILD/Sudachi.xcframework"
 rm -rf "$XCF"
-# Each -debug-symbols binds to the -framework preceding it, and the paths must
-# be absolute. This is what puts a dSYM in each slice so Xcode can hand one to
-# consuming apps' archives.
-xcodebuild -create-xcframework \
-  -framework "$FRAMEWORKS_DIR/ios/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/ios/${FW_NAME}.framework.dSYM" \
-  -framework "$FRAMEWORKS_DIR/sim/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/sim/${FW_NAME}.framework.dSYM" \
-  -framework "$FRAMEWORKS_DIR/macos/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/macos/${FW_NAME}.framework.dSYM" \
-  -framework "$FRAMEWORKS_DIR/catalyst/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/catalyst/${FW_NAME}.framework.dSYM" \
-  -framework "$FRAMEWORKS_DIR/tvos/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/tvos/${FW_NAME}.framework.dSYM" \
-  -framework "$FRAMEWORKS_DIR/tvos-sim/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/tvos-sim/${FW_NAME}.framework.dSYM" \
-  -framework "$FRAMEWORKS_DIR/visionos/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/visionos/${FW_NAME}.framework.dSYM" \
-  -framework "$FRAMEWORKS_DIR/visionos-sim/${FW_NAME}.framework" \
-  -debug-symbols "$FRAMEWORKS_DIR/visionos-sim/${FW_NAME}.framework.dSYM" \
-  -output "$XCF"
-
-echo "==> Verifying visionOS XCFramework platform entries"
-/usr/bin/python3 - "$XCF/Info.plist" <<'PY'
-import plistlib
-import sys
-
-with open(sys.argv[1], "rb") as package_info:
-    libraries = plistlib.load(package_info)["AvailableLibraries"]
-
-assert any(
-    item.get("SupportedPlatform") == "xros"
-    and "SupportedPlatformVariant" not in item
-    for item in libraries
-), "XCFramework is missing the visionOS device slice"
-assert any(
-    item.get("SupportedPlatform") == "xros"
-    and item.get("SupportedPlatformVariant") == "simulator"
-    for item in libraries
-), "XCFramework is missing the visionOS simulator slice"
-PY
+xcodebuild -create-xcframework "${XCFRAMEWORK_ARGS[@]}" -output "$XCF"
 
 echo ""
 echo "==> Done."

@@ -13,7 +13,7 @@ crate-type = ["lib", "cdylib"]
 name = "sudachi_swift"
 
 [dependencies]
-sudachi = { path = "../../third_party/sudachi.rs/sudachi" }
+sudachi = { git = "https://github.com/WorksApplications/sudachi.rs", rev = "90fd6068c80c2fc3b63e0dbab0e341475bad4d8f" }
 uniffi = "0.31"
 thiserror = "2"
 parking_lot = "0.12"

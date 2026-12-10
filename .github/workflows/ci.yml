@@ -17,14 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # sudachi.rs is an on-demand checkout pinned by third_party/sudachi.rs.pin,
-      # not a submodule (see scripts/fetch-sudachi-rs.sh). The wrapper crate's
-      # path dependency needs it before any cargo invocation.
-      - name: Fetch sudachi.rs (pinned)
-        run: scripts/fetch-sudachi-rs.sh
-
       - name: Check Rust formatting
-        # The workspace excludes third_party/, so --all only checks our crate.
         run: cargo fmt --all --check
       - name: Cache cargo + target
         uses: actions/cache@v6
@@ -44,23 +37,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Needed before the dictionary fetch (it copies char.def/unk.def out of
-      # sudachi.rs' resources/) and before any cargo invocation.
-      - name: Fetch sudachi.rs (pinned)
-        run: scripts/fetch-sudachi-rs.sh
-
       # Pin Xcode 16+ so the Swift 6 toolchain is present — required by the
       # package's swift-tools-version 6.0 and by swift-format.
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
-
-      - name: Add Apple Rust targets
-        run: |
-          rustup target add aarch64-apple-ios aarch64-apple-ios-sim \
-            aarch64-apple-darwin aarch64-apple-ios-macabi \
-            aarch64-apple-visionos aarch64-apple-visionos-sim
 
       - name: Cache cargo + target
         uses: actions/cache@v6
