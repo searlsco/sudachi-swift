@@ -42,7 +42,9 @@ struct SudachiTests {
         // to Swift String indices such that the slice equals its surface.
         let dict = try DictFixture.makeDictionary()
         let tok = try SudachiTokenizer(dictionary: dict, mode: .c)
-        let text = "今日は良い天気ですね。"
+        // A character of several scalars, one outside the BMP, and a decomposed
+        // ご: scalar, UTF-16 and Character offsets all differ after them.
+        let text = "👨‍👩‍👧と𠮷野家で朝こ\u{3099}はんを食べた。"
         for m in try tok.tokenize(text: text) {
             let range = try #require(m.range(in: text))
             #expect(String(text[range]) == m.surface)
