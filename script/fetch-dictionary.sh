@@ -51,12 +51,12 @@ else
   echo "==> Unzipping"
   UNZIP_DIR="$DICT_DIR/${DICT_NAME}"
   rm -rf "$UNZIP_DIR"
-  unzip -q "$ZIP" -d "$DICT_DIR"
+  unzip -q "$ZIP" -d "$UNZIP_DIR"
 
-  # The zip extracts to a dated directory like
-  # sudachi-dictionary-20260723/system_<edition>.dic, not the literal
-  # ${VERSION} we passed. Find what actually came out.
-  ACTUAL_DIR="$(find "$DICT_DIR" -maxdepth 1 -type d -name 'sudachi-dictionary-*' | head -1)"
+  # The zip holds a dated directory like sudachi-dictionary-20260723/, not the
+  # literal ${VERSION} we passed. Unzipping into a directory of our own means
+  # the one found is this download's, not one an interrupted run left behind.
+  ACTUAL_DIR="$(find "$UNZIP_DIR" -mindepth 1 -maxdepth 1 -type d -name 'sudachi-dictionary-*')"
   if [ -z "$ACTUAL_DIR" ]; then
     echo "error: could not locate unzipped dictionary directory" >&2
     exit 1
@@ -71,7 +71,7 @@ else
 
   echo "==> Cleaning up"
   rm -f "$ZIP"
-  rm -rf "$ACTUAL_DIR"
+  rm -rf "$UNZIP_DIR"
 fi
 
 # char.def + unk.def are copied from sudachi.rs (Apache-2.0, see NOTICE) and
