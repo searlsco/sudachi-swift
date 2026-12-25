@@ -71,6 +71,11 @@ jobs:
       - name: Build xcframework
         run: script/build-ios.sh
 
+      # build-ios.sh regenerated the bindings in place, so the tests below pass
+      # even when the committed copy, which is what consumers compile, is stale.
+      - name: Check the committed bindings are current
+        run: git diff --exit-code -- swift/Sudachi/Sources/Sudachi/Sudachi.swift
+
       - name: Lint and Rust tests
         run: script/check
 
